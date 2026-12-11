@@ -1,0 +1,262 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Official Redis Exporter
+    # image (oliver006/
+    # redis_exporter on
+    # Docker Hub, the
+    # upstream author's own
+    # image), version-pinned
+    # to the v1.99.0-alpine
+    # tag for amd64 and arm64
+    # (verified from the
+    # Docker Hub API), not
+    # latest. The image is
+    # bundled unmodified.
+    # Redis Exporter is MIT
+    # licensed, bundled
+    # dependencies under
+    # their own licences, and
+    # the Redis, Valkey,
+    # Prometheus and Redis
+    # Exporter names are
+    # trademarks of their
+    # owners (see the .lang,
+    # disclosed in all 26
+    # languages). It is a
+    # client-type exporter: it
+    # connects to a Redis or
+    # Valkey server YOU
+    # specify and publishes
+    # its metrics in
+    # Prometheus format at
+    # /metrics (multi-target
+    # /scrape also
+    # available), in one
+    # container on this one
+    # port. It contains no
+    # database of its own and
+    # is useless until you
+    # point it at a real
+    # Redis or Valkey server
+    # (see below); the only
+    # state is redis-addr.txt
+    # and initial-password.txt
+    # in the TOS data folder.
+    image: oliver006/redis_exporter:v1.99.0-alpine
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # The TOS data folder is
+    # mounted at /data. On
+    # first start the wrapper
+    # seeds redis-addr.txt
+    # (mode 600) with a
+    # PLACEHOLDER address
+    # (redis://127.0.0.1:6379,
+    # no password; it points
+    # at nothing useful and
+    # must be replaced with
+    # your own Redis or
+    # Valkey address, e.g.
+    # redis://user:password@
+    # host:6379 or rediss://
+    # for TLS) and generates
+    # initial-password.txt
+    # (mode 600) with a
+    # random basic-auth
+    # password. Neither file
+    # is overwritten
+    # afterwards (verified
+    # live). Edit
+    # redis-addr.txt in the
+    # app data folder with
+    # the NAS file manager,
+    # then restart the app.
+    # Privacy: anyone who can
+    # read the app data
+    # folder can read these
+    # files, including any
+    # Redis password you put
+    # in redis-addr.txt and
+    # the basic-auth password
+    # in initial-password.txt;
+    # keep the folder private
+    # and back it up.
+    # Deleting the app data
+    # folder deletes the
+    # configuration and the
+    # generated password
+    # (disclosed in all 26
+    # languages).
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    # HTTP port only (9121
+    # inside the container,
+    # the exporter's own
+    # port) at <NAS>:18535:
+    # landing page at /,
+    # Redis metrics at
+    # /metrics and
+    # multi-target scrapes at
+    # /scrape?target=<host:
+    # port>. Basic auth is
+    # required (user admin,
+    # random password in
+    # initial-password.txt;
+    # unauthenticated
+    # requests get 401,
+    # verified live), but
+    # the HTTP is
+    # unencrypted, so the
+    # password and metrics
+    # travel in clear text.
+    # Trusted LAN only, never
+    # expose it to the
+    # internet (see the
+    # .lang, disclosed in all
+    # 26 languages). This is
+    # the only published
+    # port.
+    ports:
+      - "18535:9121"
+    # Only the timezone and a
+    # loopback proxy bypass
+    # are set. No real
+    # credential is packaged;
+    # the Redis address and
+    # the basic-auth password
+    # come from the files in
+    # the data folder.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+    # user: "0:0" is
+    # DELIBERATE for the
+    # start wrapper only,
+    # same shape as
+    # PostgreSQL Exporter:
+    # the wrapper must seed
+    # redis-addr.txt, generate
+    # initial-password.txt in
+    # the TOS data folder
+    # (which a root-owned
+    # folder would make
+    # unwritable for the
+    # image's uid 59000 user)
+    # and chown that folder
+    # to uid 59000, then it
+    # drops privileges with
+    # setpriv and the
+    # exporter itself runs as
+    # the unprivileged
+    # uid/gid 59000 (the
+    # official image's own
+    # user). No privileged
+    # mode, host networking
+    # or device access is
+    # needed (9121 is above
+    # the privileged port
+    # range). This root-start
+    # reason is disclosed in
+    # the .lang in all 26
+    # languages and in the
+    # submission Remarks.
+    user: "0:0"
+    # No fixed default
+    # credential protects
+    # this app: on first
+    # start the wrapper
+    # generates a random
+    # 32-hex-character
+    # basic-auth password
+    # from /dev/urandom into
+    # initial-password.txt
+    # (mode 600) for the user
+    # name admin, and the
+    # exporter requires it
+    # for /, /metrics and
+    # /scrape (401 without
+    # it, verified live). To
+    # change the password,
+    # edit initial-password.txt
+    # and restart; deleting
+    # it generates a new one
+    # on the next start. The
+    # seeded redis-addr.txt
+    # placeholder contains no
+    # password and is not a
+    # credential for this
+    # app; replace it.
+    # -log-level=warn keeps
+    # connection details out
+    # of the container log.
+    # Third-party API
+    # disclosure: the
+    # exporter connects only
+    # to the Redis or Valkey
+    # server in
+    # redis-addr.txt and to
+    # /scrape targets chosen
+    # by an authenticated
+    # caller, sending the
+    # configured Redis
+    # credentials, metric
+    # queries (INFO and
+    # similar) plus the NAS
+    # source IP. It makes no
+    # other third-party API
+    # calls and sends no
+    # analytics or telemetry.
+    # This is disclosed in
+    # the .lang in all 26
+    # languages.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        mkdir -p /data
+        if [ ! -f /data/redis-addr.txt ]; then
+          cat > /data/redis-addr.txt <<'EOF'
+        redis://127.0.0.1:6379
+        EOF
+          chmod 600 /data/redis-addr.txt
+        fi
+        if [ ! -s /data/initial-password.txt ]; then
+          pw=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+          printf '%s' "$pw" > /data/initial-password.txt
+          chmod 600 /data/initial-password.txt
+        fi
+        chown -R 59000:59000 /data
+        REDIS_ADDR=$(cat /data/redis-addr.txt)
+        export REDIS_ADDR
+        REDIS_EXPORTER_BASIC_AUTH_USERNAME=admin
+        export REDIS_EXPORTER_BASIC_AUTH_USERNAME
+        REDIS_EXPORTER_BASIC_AUTH_PASSWORD=$(cat /data/initial-password.txt)
+        export REDIS_EXPORTER_BASIC_AUTH_PASSWORD
+        exec setpriv --reuid=59000 --regid=59000 --clear-groups /redis_exporter -web.listen-address=0.0.0.0:9121 -log-level=warn
+    # Healthcheck sends a
+    # plain HTTP request to
+    # the landing page with
+    # BusyBox nc and requires
+    # an HTTP response line,
+    # so it passes with basic
+    # auth enabled (401) and
+    # fails when nothing
+    # listens. It does not
+    # require the Redis
+    # target to be reachable.
+    # Proxy variables play no
+    # part in nc.
+    healthcheck:
+      test: ["CMD", "/bin/sh", "-c", "printf 'GET / HTTP/1.0\\r\\n\\r\\n' | nc -w 5 127.0.0.1 9121 | head -n 1 | grep -q '^HTTP/'"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+x-app-meta:
+  web:
+    port: 18535
+    protocol: http
