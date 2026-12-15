@@ -131,38 +131,18 @@ services:
     environment:
       - TZ=${TZ:-Asia/Shanghai}
       - no_proxy=127.0.0.1,localhost
-    # user: "0:0" is
-    # DELIBERATE for the
-    # start wrapper only,
-    # same shape as
-    # PostgreSQL Exporter:
-    # the wrapper must seed
-    # redis-addr.txt, generate
-    # initial-password.txt in
-    # the TOS data folder
-    # (which a root-owned
-    # folder would make
-    # unwritable for the
-    # image's uid 59000 user)
-    # and chown that folder
-    # to uid 59000, then it
-    # drops privileges with
-    # setpriv and the
-    # exporter itself runs as
-    # the unprivileged
-    # uid/gid 59000 (the
-    # official image's own
-    # user). No privileged
-    # mode, host networking
-    # or device access is
-    # needed (9121 is above
-    # the privileged port
-    # range). This root-start
-    # reason is disclosed in
-    # the .lang in all 26
-    # languages and in the
-    # submission Remarks.
-    user: "0:0"
+    # user: "59000:59000" (the official
+    # image's default user, uid 59000): the wrapper
+    # now runs as uid 59000 directly,
+    # seeds redis-addr.txt and
+    # generates initial-password.txt
+    # in the TOS data folder as uid
+    # 59000, and the exporter itself
+    # runs as uid 59000. No privileged
+    # mode, host networking or device
+    # access is needed (9121 is above
+    # the privileged port range).
+    user: "59000:59000"
     # No fixed default
     # credential protects
     # this app: on first
@@ -225,17 +205,16 @@ services:
         fi
         if [ ! -s /data/initial-password.txt ]; then
           pw=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
-          printf '%s' "$pw" > /data/initial-password.txt
+          printf '%s' "$$pw" > /data/initial-password.txt
           chmod 600 /data/initial-password.txt
         fi
-        chown -R 59000:59000 /data
         REDIS_ADDR=$(cat /data/redis-addr.txt)
         export REDIS_ADDR
         REDIS_EXPORTER_BASIC_AUTH_USERNAME=admin
         export REDIS_EXPORTER_BASIC_AUTH_USERNAME
         REDIS_EXPORTER_BASIC_AUTH_PASSWORD=$(cat /data/initial-password.txt)
         export REDIS_EXPORTER_BASIC_AUTH_PASSWORD
-        exec setpriv --reuid=59000 --regid=59000 --clear-groups /redis_exporter -web.listen-address=0.0.0.0:9121 -log-level=warn
+        exec /redis_exporter -web.listen-address=0.0.0.0:9121 -log-level=warn
     # Healthcheck sends a
     # plain HTTP request to
     # the landing page with
